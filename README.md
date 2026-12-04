@@ -12,7 +12,7 @@ A modern, full-featured **Google Docs clone** built with the **MERN stack** (Mon
 - **Auto-Save & Status Indicators**: Seamless background persistence (`Saved to Drive`, `Saving...`, `Unsaved changes`).
 
 ### 2. Rich Text Editor & Google Docs Canvas
-- **TipTap Rich Text Engine**: Built on ProseMirror, featuring paragraph styles (Title, Subtitle, Headings 1–6), font families, font sizes, colors, highlights, alignments, lists (bulleted, numbered, checklist), indentations, and blockquotes.
+- **TipTap Rich Text Engine**: Built on ProseMirror, featuring paragraph styles (Title, Subtitle, Headings 1–6), font families, granular font size controls with standard point (`pt`) & pixel (`px`) unit parsing and seamless step increments/decrements, colors, highlights, alignments, lists (bulleted, numbered, checklist), indentations, and blockquotes.
 - **Google Paper Canvas**: Centered white document sheet with drop shadow (`shadow-md`) on light-gray canvas (`#f8f9fa`), with toggleable ruler and document outline sidebar.
 - **Reading & Viewing Modes**: Switch between **Editing**, **Suggesting**, and **Viewing** modes with dynamic permission-based controls.
 
@@ -24,7 +24,7 @@ A modern, full-featured **Google Docs clone** built with the **MERN stack** (Mon
 - **Page Numbers**: Insert page numbers in top/bottom corners with dynamic counting.
 
 ### 4. Word (.docx) Import & Multi-Format Export
-- **Word (.docx) Import**: Upload Word documents with automatic HTML conversion via Mammoth and seamless initial content seeding into Yjs.
+- **Word (.docx) Import**: Upload Word documents with automatic HTML conversion via Mammoth, intelligent typography & font size normalization (preserving standard pt/px formatting), and seamless initial content seeding into Yjs.
 - **Multi-Format Export**:
   - **PDF**: Pixel-perfect PDF generation via headless Puppeteer.
   - **Word (.docx)**: Clean `.docx` document generation via `html-to-docx`.
@@ -46,11 +46,18 @@ A modern, full-featured **Google Docs clone** built with the **MERN stack** (Mon
 - **Version History**: Review chronological revisions, view auto-snapshots, and restore past versions.
 - **Activity Log & Notifications**: Track document edits, renames, permissions changes, and notifications.
 
-### 7. Dashboard & File Organization
-- **Google Docs File Picker**: Clean dashboard with search, grid/list view toggles, and sorting.
+### 7. Gemini AI Writing Assistant
+- **Rephrasing & Tone Adjustment**: Instantly rewrite text with Professional, Casual, Persuasive, Academic, or Concise tones.
+- **Auto-Summarization**: Generate bulleted HTML executive summaries of long selection ranges or whole documents.
+- **AI Document Generation**: Prompt Gemini to generate full, structured HTML documents directly into the editor.
+- **Model Fallbacks**: Automatic fallback handling across active Google Gemini Flash models (`gemini-3.1-flash-lite`, `gemini-2.5-flash-lite`, `gemini-3.8-flash`).
+
+### 8. Dashboard & File Organization
+- **Google Docs File Picker**: Modern dashboard with search, keyboard shortcuts (`Ctrl+K`), grid/list view toggles, and sorting options.
 - **Template Gallery**: Pre-built templates (Resume, Project Proposal, Meeting Notes, Newsletter, etc.) with category filtering.
 - **Folder Management**: Create folders and organize documents with drag-and-drop or menu actions.
 - **Starred & Trash**: Quick-access starred documents and soft-delete trash bin with restore and permanent delete capabilities.
+- **Toast Notifications**: Built-in interactive notifications with Undo actions.
 
 ---
 
@@ -224,10 +231,8 @@ DOCS_mern/
 - `POST /api/documents/:id/versions` — Create a named version
 - `POST /api/documents/:id/versions/:versionId/restore` — Rollback document to revision
 
-### Comments (`/api/documents/:id/comments`)
-- `GET /api/documents/:id/comments` — Get document comments
-- `POST /api/documents/:id/comments` — Add comment or reply
-- `PATCH /api/documents/:id/comments/:commentId` — Resolve/edit comment
+### Gemini AI Assistant (`/api/ai`)
+- `POST /api/ai/process` — Process AI text rephrasing, tone shift, summary, or document generation using Google GenAI
 
 ---
 

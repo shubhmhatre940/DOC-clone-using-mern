@@ -35,7 +35,8 @@ const TEXT_COLORS = [
   { name: 'Green', color: '#38761d' },
   { name: 'Cyan', color: '#45818e' },
   { name: 'Blue', color: '#1155cc' },
-  { name: 'Purple', color: '#674ea7' }
+  { name: 'Purple', color: '#674ea7' },
+  { name: 'White', color: '#ffffff' }
 ];
 
 const HIGHLIGHT_COLORS = [
@@ -50,13 +51,29 @@ const HIGHLIGHT_COLORS = [
 
 const FONT_FAMILIES = [
   { label: 'Arial', value: 'Arial' },
+  { label: 'Inter', value: 'Inter' },
+  { label: 'Roboto', value: 'Roboto' },
   { label: 'Times New Roman', value: 'Times New Roman' },
   { label: 'Georgia', value: 'Georgia' },
   { label: 'Courier New', value: 'Courier New' },
   { label: 'Verdana', value: 'Verdana' },
   { label: 'Calibri', value: 'Calibri' },
+  { label: 'Trebuchet MS', value: 'Trebuchet MS' },
   { label: 'Comic Sans MS', value: 'Comic Sans MS' }
 ];
+
+const parseFontSize = (sizeStr) => {
+  if (!sizeStr) return { val: 11, unit: 'px' };
+  const str = String(sizeStr).trim();
+  const match = str.match(/^([\d.]+)\s*(pt|px|em|rem)?$/i);
+  if (match) {
+    const val = parseFloat(match[1]);
+    const unit = match[2] ? match[2].toLowerCase() : 'px';
+    return { val: isNaN(val) ? 11 : val, unit };
+  }
+  const numeric = parseFloat(str);
+  return { val: isNaN(numeric) ? 11 : numeric, unit: 'px' };
+};
 
 // Google Docs standard preset sizes
 const FONT_SIZES = [
@@ -403,6 +420,7 @@ const FontSizeComboBox = ({
 const EditorToolbar = ({ editor, editable = true }) => {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showHighlightPicker, setShowHighlightPicker] = useState(false);
+  const [, setSelectionCount] = useState(0);
   const colorPickerRef = useRef(null);
   const highlightPickerRef = useRef(null);
 
@@ -427,18 +445,26 @@ const EditorToolbar = ({ editor, editable = true }) => {
     }
   }, [editor]);
 
+  // Subscribe to TipTap selection & transaction updates so toolbar reactively updates
   useEffect(() => {
     if (!editor) return;
-    editor.on('selectionUpdate', syncFontSize);
-    editor.on('transaction', syncFontSize);
+
+    const handleUpdate = () => {
+      setSelectionCount((c) => c + 1);
+      syncFontSize();
+    };
+
+    editor.on('selectionUpdate', handleUpdate);
+    editor.on('transaction', handleUpdate);
     syncFontSize();
+
     return () => {
-      editor.off('selectionUpdate', syncFontSize);
-      editor.off('transaction', syncFontSize);
+      editor.off('selectionUpdate', handleUpdate);
+      editor.off('transaction', handleUpdate);
     };
   }, [editor, syncFontSize]);
 
-  // Close color pickers on outside click
+  // Close dropdowns on outside click
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (colorPickerRef.current && !colorPickerRef.current.contains(e.target)) {
@@ -456,13 +482,13 @@ const EditorToolbar = ({ editor, editable = true }) => {
 
   if (!editable) {
     return (
-      <div className="sticky top-0 z-20 flex items-center justify-between bg-[#edf2fa] px-4 py-2 border-b border-gray-300 select-none">
-        <div className="flex items-center gap-2 text-xs text-gray-700 font-medium">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-100 text-blue-800">
+      <div className="sticky top-0 z-20 flex items-center justify-between bg-[#edf2fa] dark:bg-[#1a1b1e] px-4 py-2 border-b border-gray-300 dark:border-neutral-800 select-none">
+        <div className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 font-medium">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300">
             <Eye className="w-3.5 h-3.5" />
-            <span>Viewing</span>
+            <span>Viewing Mode</span>
           </div>
-          <span className="text-gray-500 hidden sm:inline">
+          <span className="text-gray-500 dark:text-gray-400 hidden sm:inline">
             You do not have permission to edit this document
           </span>
         </div>
@@ -500,13 +526,17 @@ const EditorToolbar = ({ editor, editable = true }) => {
     }
   };
 
-  const getCurrentFontFamily = () =>
-    editor.getAttributes('textStyle').fontFamily || 'Arial';
+  const getCurrentFontFamily = () => {
+    const font = editor.getAttributes('textStyle').fontFamily;
+    return font || 'Arial';
+  };
 
   // ── Font size helpers ─────────────────────
-  const applyFontSize = (pxNum) => {
-    const clamped = Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(pxNum)));
-    editor.chain().focus().setFontSize(`${clamped}px`).run();
+  const applyFontSize = (num, unitOverride) => {
+    const existing = editor.getAttributes('textStyle').fontSize;
+    const unit = unitOverride || (existing ? parseFontSize(existing).unit : 'px');
+    const clamped = Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(num * 10) / 10));
+    editor.chain().focus().setFontSize(`${clamped}${unit}`).run();
     setFontSizeInput(String(clamped));
     setIsMixedSize(false);
   };
@@ -517,8 +547,8 @@ const EditorToolbar = ({ editor, editable = true }) => {
 
     if (empty) {
       const attrs = editor.getAttributes('textStyle');
-      const current = parsePxSize(attrs.fontSize) ?? 11;
-      applyFontSize(current + delta);
+      const { val, unit } = parseFontSize(attrs.fontSize);
+      applyFontSize(val + delta, unit);
       return;
     }
 
@@ -526,32 +556,32 @@ const EditorToolbar = ({ editor, editable = true }) => {
     state.doc.nodesBetween(from, to, (node, pos) => {
       if (!node.isText) return;
       const mark = node.marks.find((m) => m.type.name === 'textStyle');
-      const current = parsePxSize(mark?.attrs?.fontSize) ?? 11;
-      ranges.push({ from: Math.max(from, pos), to: Math.min(to, pos + node.nodeSize), current });
+      const { val, unit } = parseFontSize(mark?.attrs?.fontSize);
+      ranges.push({ from: Math.max(from, pos), to: Math.min(to, pos + node.nodeSize), current: val, unit });
     });
 
     if (ranges.length === 0) {
-      const current = parsePxSize(editor.getAttributes('textStyle').fontSize) ?? 11;
-      applyFontSize(current + delta);
+      const { val, unit } = parseFontSize(editor.getAttributes('textStyle').fontSize);
+      applyFontSize(val + delta, unit);
       return;
     }
 
     const textStyleType = state.schema.marks.textStyle;
     if (!textStyleType) {
-      const current = parsePxSize(editor.getAttributes('textStyle').fontSize) ?? 11;
-      applyFontSize(current + delta);
+      const { val, unit } = parseFontSize(editor.getAttributes('textStyle').fontSize);
+      applyFontSize(val + delta, unit);
       return;
     }
 
     let tr = state.tr;
-    ranges.forEach(({ from: rFrom, to: rTo, current }) => {
-      const clamped = Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, current + delta));
-      tr = tr.addMark(rFrom, rTo, textStyleType.create({ fontSize: `${clamped}px` }));
+    ranges.forEach(({ from: rFrom, to: rTo, current, unit }) => {
+      const clamped = Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(current + delta)));
+      tr = tr.addMark(rFrom, rTo, textStyleType.create({ fontSize: `${clamped}${unit}` }));
     });
     editor.view.dispatch(tr);
 
     const newSizes = new Set(
-      ranges.map(({ current }) => Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, current + delta)))
+      ranges.map(({ current }) => Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(current + delta))))
     );
     if (newSizes.size === 1) {
       setFontSizeInput(String([...newSizes][0]));
@@ -596,16 +626,16 @@ const EditorToolbar = ({ editor, editable = true }) => {
   };
 
   const btnClass = (isActive = false, disabled = false) =>
-    `p-1.5 rounded transition flex items-center justify-center cursor-pointer shrink-0 ${
+    `p-1.5 rounded-lg transition flex items-center justify-center cursor-pointer shrink-0 ${
       disabled
         ? 'opacity-40 cursor-not-allowed text-gray-400 dark:text-gray-600'
         : isActive
-        ? 'bg-[#e8f0fe] dark:bg-blue-950/60 text-[#1a73e8] dark:text-blue-400'
-        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-neutral-700'
+        ? 'bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 font-semibold'
+        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-200/80 dark:hover:bg-neutral-800'
     }`;
 
   return (
-    <div className="sticky top-0 z-20 flex items-center gap-0.5 sm:gap-1 bg-[#edf2fa] dark:bg-[#202124] px-2 sm:px-4 py-1.5 border-b border-gray-300 dark:border-[#383a3d] select-none overflow-x-auto scrollbar-none transition-colors">
+    <div className="sticky top-0 z-20 flex items-center gap-0.5 sm:gap-1 bg-[#edf2fa] dark:bg-[#1a1c1f] px-2 sm:px-4 py-1.5 border-b border-gray-300 dark:border-neutral-800 select-none overflow-x-auto scrollbar-none transition-colors">
       {/* Undo / Redo */}
       <button
         type="button"
@@ -626,9 +656,9 @@ const EditorToolbar = ({ editor, editable = true }) => {
         <Redo2 className="w-4 h-4" />
       </button>
 
-      <div className="h-5 w-[1px] bg-gray-300 dark:bg-neutral-600 mx-1 shrink-0"></div>
+      <div className="h-5 w-[1px] bg-gray-300 dark:bg-neutral-700 mx-1 shrink-0"></div>
 
-      {/* Heading Dropdown — Bug 2 fix: per-level visual previews */}
+      {/* Heading Dropdown — per-level visual previews via portal */}
       <HeadingDropdown
         currentValue={getCurrentHeadingValue()}
         onChange={handleHeadingChange}
@@ -638,17 +668,19 @@ const EditorToolbar = ({ editor, editable = true }) => {
       <select
         value={getCurrentFontFamily()}
         onChange={handleFontFamilyChange}
-        className="h-7 max-w-[120px] rounded border border-transparent bg-transparent hover:bg-gray-200 dark:hover:bg-neutral-700 px-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 focus:outline-none cursor-pointer truncate shrink-0"
-        title="Font"
+        className="h-7 max-w-[130px] rounded-lg border border-transparent bg-transparent hover:bg-gray-200 dark:hover:bg-neutral-800 px-2 text-xs font-semibold text-gray-800 dark:text-gray-200 focus:outline-none cursor-pointer truncate shrink-0"
+        title="Font family"
       >
         {FONT_FAMILIES.map((font) => (
-          <option key={font.value} value={font.value} style={{ fontFamily: font.value }}>
+          <option key={font.value} value={font.value} style={{ fontFamily: font.value }} className="dark:bg-[#1e2024]">
             {font.label}
           </option>
         ))}
       </select>
 
-      {/* Font Size Combo-Box — Bug 1 fix: preset dropdown + input + +/- */}
+      <div className="h-5 w-[1px] bg-gray-300 dark:bg-neutral-700 mx-1 shrink-0"></div>
+
+      {/* Font Size Combo-Box — preset dropdown + input + +/- */}
       <FontSizeComboBox
         fontSizeInput={fontSizeInput}
         isMixedSize={isMixedSize}
@@ -658,7 +690,7 @@ const EditorToolbar = ({ editor, editable = true }) => {
         onSelectPreset={handleSelectPreset}
       />
 
-      <div className="h-5 w-[1px] bg-gray-300 dark:bg-neutral-600 mx-1 shrink-0"></div>
+      <div className="h-5 w-[1px] bg-gray-300 dark:bg-neutral-700 mx-1 shrink-0"></div>
 
       {/* Bold */}
       <button type="button" onClick={() => editor.chain().focus().toggleBold().run()} className={btnClass(editor.isActive('bold'))} title="Bold (Ctrl+B)">
@@ -686,11 +718,16 @@ const EditorToolbar = ({ editor, editable = true }) => {
           <Baseline className="w-4 h-4" />
         </button>
         {showColorPicker && (
-          <div className="absolute left-0 top-8 z-30 p-2 bg-white dark:bg-[#2c2c2e] rounded-xl shadow-lg border border-gray-200 dark:border-neutral-700 grid grid-cols-5 gap-1.5 w-40">
+          <div className="absolute left-0 top-9 z-30 p-2.5 bg-white dark:bg-[#1e2024] rounded-xl shadow-xl border border-gray-200 dark:border-neutral-800 grid grid-cols-6 gap-1.5 w-48">
             {TEXT_COLORS.map((tc) => (
-              <button key={tc.color} type="button" onClick={() => handleSetColor(tc.color)}
-                className="w-6 h-6 rounded-full border border-gray-300 transition-transform hover:scale-115 focus:outline-none"
-                style={{ backgroundColor: tc.color }} title={tc.name} />
+              <button
+                key={tc.color}
+                type="button"
+                onClick={() => handleSetColor(tc.color)}
+                className="w-6 h-6 rounded-full border border-gray-300 dark:border-neutral-600 transition-transform hover:scale-115 focus:outline-none cursor-pointer"
+                style={{ backgroundColor: tc.color }}
+                title={tc.name}
+              />
             ))}
           </div>
         )}
@@ -702,11 +739,18 @@ const EditorToolbar = ({ editor, editable = true }) => {
           <Highlighter className="w-4 h-4" />
         </button>
         {showHighlightPicker && (
-          <div className="absolute left-0 top-8 z-30 p-2 bg-white dark:bg-[#2c2c2e] rounded-xl shadow-lg border border-gray-200 dark:border-neutral-700 grid grid-cols-4 gap-1.5 w-36">
+          <div className="absolute left-0 top-9 z-30 p-2.5 bg-white dark:bg-[#1e2024] rounded-xl shadow-xl border border-gray-200 dark:border-neutral-800 grid grid-cols-4 gap-1.5 w-40">
             {HIGHLIGHT_COLORS.map((hc) => (
-              <button key={hc.name} type="button" onClick={() => handleSetHighlight(hc.color)}
-                className={`w-6 h-6 rounded border transition-transform hover:scale-115 focus:outline-none flex items-center justify-center text-[10px] ${!hc.color ? 'border-gray-400 bg-transparent text-gray-500' : 'border-gray-200'}`}
-                style={{ backgroundColor: hc.color || 'transparent' }} title={hc.name}>
+              <button
+                key={hc.name}
+                type="button"
+                onClick={() => handleSetHighlight(hc.color)}
+                className={`w-6 h-6 rounded-md border transition-transform hover:scale-115 focus:outline-none flex items-center justify-center text-[10px] cursor-pointer ${
+                  !hc.color ? 'border-gray-400 dark:border-neutral-600 bg-transparent text-gray-500' : 'border-gray-200 dark:border-neutral-700'
+                }`}
+                style={{ backgroundColor: hc.color || 'transparent' }}
+                title={hc.name}
+              >
                 {!hc.color && '✕'}
               </button>
             ))}
@@ -714,40 +758,81 @@ const EditorToolbar = ({ editor, editable = true }) => {
         )}
       </div>
 
-      <div className="h-5 w-[1px] bg-gray-300 dark:bg-neutral-600 mx-1 shrink-0"></div>
+      <div className="h-5 w-[1px] bg-gray-300 dark:bg-neutral-700 mx-1 shrink-0"></div>
 
       {/* Alignment */}
-      <button type="button" onClick={() => editor.chain().focus().setTextAlign('left').run()} className={btnClass(editor.isActive({ textAlign: 'left' }))} title="Left align (Ctrl+Shift+L)">
-        <AlignLeft className="w-4 h-4" />
-      </button>
-      <button type="button" onClick={() => editor.chain().focus().setTextAlign('center').run()} className={btnClass(editor.isActive({ textAlign: 'center' }))} title="Center align (Ctrl+Shift+E)">
-        <AlignCenter className="w-4 h-4" />
-      </button>
-      <button type="button" onClick={() => editor.chain().focus().setTextAlign('right').run()} className={btnClass(editor.isActive({ textAlign: 'right' }))} title="Right align (Ctrl+Shift+R)">
-        <AlignRight className="w-4 h-4" />
-      </button>
-      <button type="button" onClick={() => editor.chain().focus().setTextAlign('justify').run()} className={btnClass(editor.isActive({ textAlign: 'justify' }))} title="Justify (Ctrl+Shift+J)">
-        <AlignJustify className="w-4 h-4" />
+      <button
+        type="button"
+        onClick={() => editor.chain().focus().setTextAlign('left').run()}
+        className={btnClass(editor.isActive({ textAlign: 'left' }))}
+        title="Left align (Ctrl+Shift+L)"
+      >
+        <AlignLeft className="w-4 h-4 text-gray-700 dark:text-gray-300" />
       </button>
 
-      <div className="h-5 w-[1px] bg-gray-300 dark:bg-neutral-600 mx-1 shrink-0"></div>
+      <button
+        type="button"
+        onClick={() => editor.chain().focus().setTextAlign('center').run()}
+        className={btnClass(editor.isActive({ textAlign: 'center' }))}
+        title="Center align (Ctrl+Shift+E)"
+      >
+        <AlignCenter className="w-4 h-4 text-gray-700 dark:text-gray-300" />
+      </button>
+
+      <button
+        type="button"
+        onClick={() => editor.chain().focus().setTextAlign('right').run()}
+        className={btnClass(editor.isActive({ textAlign: 'right' }))}
+        title="Right align (Ctrl+Shift+R)"
+      >
+        <AlignRight className="w-4 h-4 text-gray-700 dark:text-gray-300" />
+      </button>
+
+      <button
+        type="button"
+        onClick={() => editor.chain().focus().setTextAlign('justify').run()}
+        className={btnClass(editor.isActive({ textAlign: 'justify' }))}
+        title="Justify (Ctrl+Shift+J)"
+      >
+        <AlignJustify className="w-4 h-4 text-gray-700 dark:text-gray-300" />
+      </button>
+
+      <div className="h-5 w-[1px] bg-gray-300 dark:bg-neutral-700 mx-1 shrink-0"></div>
 
       {/* Lists */}
-      <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} className={btnClass(editor.isActive('bulletList'))} title="Bulleted list (Ctrl+Shift+8)">
-        <List className="w-4 h-4" />
-      </button>
-      <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()} className={btnClass(editor.isActive('orderedList'))} title="Numbered list (Ctrl+Shift+7)">
-        <ListOrdered className="w-4 h-4" />
+      <button
+        type="button"
+        onClick={() => editor.chain().focus().toggleBulletList().run()}
+        className={btnClass(editor.isActive('bulletList'))}
+        title="Bulleted list (Ctrl+Shift+8)"
+      >
+        <List className="w-4 h-4 text-gray-700 dark:text-gray-300" />
       </button>
 
-      <div className="h-5 w-[1px] bg-gray-300 dark:bg-neutral-600 mx-1 shrink-0"></div>
+      <button
+        type="button"
+        onClick={() => editor.chain().focus().toggleOrderedList().run()}
+        className={btnClass(editor.isActive('orderedList'))}
+        title="Numbered list (Ctrl+Shift+7)"
+      >
+        <ListOrdered className="w-4 h-4 text-gray-700 dark:text-gray-300" />
+      </button>
+
+      <div className="h-5 w-[1px] bg-gray-300 dark:bg-neutral-700 mx-1 shrink-0"></div>
 
       {/* Clear Formatting */}
-      <button type="button" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()} className={btnClass(false)} title="Clear formatting (Ctrl+\)">
-        <RemoveFormatting className="w-4 h-4" />
+      <button
+        type="button"
+        onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
+        className={btnClass(false)}
+        title="Clear formatting (Ctrl+\)"
+      >
+        <RemoveFormatting className="w-4 h-4 text-gray-700 dark:text-gray-300" />
       </button>
     </div>
   );
 };
 
 export default EditorToolbar;
+
+

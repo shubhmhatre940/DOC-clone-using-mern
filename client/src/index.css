@@ -2,18 +2,75 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --color-primary: #3b82f6;
+  --color-primary-hover: #2563eb;
+  --color-primary-light: #eff6ff;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f8fafc;
+  --color-border: #e2e8f0;
+  --color-text: #0f172a;
+  --color-text-muted: #64748b;
+  --color-success: #10b981;
+  --color-danger: #ef4444;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.08), 0 4px 6px -4px rgb(0 0 0 / 0.04);
+}
+
+.dark {
+  --color-primary: #60a5fa;
+  --color-primary-hover: #3b82f6;
+  --color-primary-light: rgba(59, 130, 246, 0.15);
+  --color-surface: #1e2024;
+  --color-surface-muted: #141518;
+  --color-border: #2e3238;
+  --color-text: #f8fafc;
+  --color-text-muted: #94a3b8;
+  --color-success: #34d399;
+  --color-danger: #f87171;
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.4);
+}
+
 @layer base {
   body {
-    background-color: #f9fbfd;
-    color: #202124;
-    font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--color-surface-muted);
+    color: var(--color-text);
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  .dark body {
-    background-color: #1a1a1c;
-    color: #e3e3e3;
-  }
+}
+
+/* Neutralize Chrome/Safari input autofill yellow/blue background */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-text) !important;
+  -webkit-box-shadow: 0 0 0px 1000px var(--color-surface) inset !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover,
+.dark input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f8fafc !important;
+  -webkit-box-shadow: 0 0 0px 1000px #25282e inset !important;
 }
 
 /* Custom scrollbars */
@@ -48,6 +105,9 @@
   font-size: 1rem;
   color: #202124;
 }
+.dark .tiptap p {
+  color: #e3e3e3;
+}
 
 .tiptap h1 {
   font-size: 2rem;
@@ -56,6 +116,9 @@
   margin-top: 1.25rem;
   margin-bottom: 0.75rem;
   color: #1f2937;
+}
+.dark .tiptap h1 {
+  color: #ffffff;
 }
 
 .tiptap h2 {
@@ -66,6 +129,9 @@
   margin-bottom: 0.5rem;
   color: #374151;
 }
+.dark .tiptap h2 {
+  color: #f3f4f6;
+}
 
 .tiptap h3 {
   font-size: 1.25rem;
@@ -74,6 +140,9 @@
   margin-top: 0.85rem;
   margin-bottom: 0.4rem;
   color: #4b5563;
+}
+.dark .tiptap h3 {
+  color: #e5e7eb;
 }
 
 .tiptap ul {
@@ -93,6 +162,10 @@
 .tiptap li {
   margin-top: 0.25rem;
   margin-bottom: 0.25rem;
+  color: #202124;
+}
+.dark .tiptap li {
+  color: #e3e3e3;
 }
 
 .tiptap blockquote {
@@ -101,6 +174,19 @@
   color: #5f6368;
   font-style: italic;
   margin: 1rem 0;
+}
+.dark .tiptap blockquote {
+  border-left-color: #4b5563;
+  color: #9ca3af;
+}
+
+.dark .tiptap table td,
+.dark .tiptap table th {
+  border-color: #374151;
+  color: #e3e3e3;
+}
+.dark .tiptap table th {
+  background-color: #26282b;
 }
 
 /* TipTap Placeholder */
@@ -210,7 +296,7 @@
   }
 }
 
-/* TipTap Table Styles */
+/* TipTap Table Styles & Column Resize Handles */
 .tiptap table {
   border-collapse: collapse;
   table-layout: fixed;
@@ -229,6 +315,11 @@
   position: relative;
 }
 
+.dark .tiptap table td,
+.dark .tiptap table th {
+  border-color: #44474e;
+}
+
 .tiptap table th {
   font-weight: 600;
   text-align: left;
@@ -242,6 +333,29 @@
   left: 0; right: 0; top: 0; bottom: 0;
   background: rgba(66, 133, 244, 0.15);
   pointer-events: none;
+}
+
+/* TipTap Table Column Resize Handle (MS Word Style Drag Handles) */
+.tiptap table .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background-color: #2563eb;
+  pointer-events: none;
+  z-index: 20;
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
+}
+
+.tiptap table td:hover .column-resize-handle,
+.tiptap table th:hover .column-resize-handle {
+  opacity: 0.6;
+}
+
+.tiptap.resize-cursor {
+  cursor: col-resize;
 }
 
 /* Page Break styling in editor */

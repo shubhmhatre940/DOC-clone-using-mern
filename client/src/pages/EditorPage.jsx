@@ -20,6 +20,7 @@ import WordCountModal, { computeStats } from '../components/tools/WordCountModal
 import PreferencesModal from '../components/tools/PreferencesModal';
 import VoiceTypingWidget from '../components/tools/VoiceTypingWidget';
 import GrammarCheckWidget from '../components/tools/GrammarCheckWidget';
+import AiAssistantWidget from '../components/tools/AiAssistantWidget';
 import CompareModal from '../components/tools/CompareModal';
 import CitationsModal from '../components/tools/CitationsModal';
 import LinkModal from '../components/insert/LinkModal';
@@ -80,6 +81,7 @@ const EditorPage = () => {
   const [isReadingMode, setIsReadingMode] = useState(false);
   const [isActivityLogOpen, setIsActivityLogOpen] = useState(false);
   const [isGrammarCheckOpen, setIsGrammarCheckOpen] = useState(false);
+  const [isAiAssistantOpen, setIsAiAssistantOpen] = useState(false);
 
   // Phase 5: Comments state
   const [comments, setComments] = useState([]);
@@ -114,7 +116,8 @@ const EditorPage = () => {
     headerText: '',
     footerText: '',
     showPageNumbers: false,
-    pageNumberPosition: 'footer-right'
+    pageNumberPosition: 'footer-right',
+    showHeaderFooter: false
   });
   const [isEditingHeaderFooter, setIsEditingHeaderFooter] = useState(false);
 
@@ -168,8 +171,10 @@ const EditorPage = () => {
   // Keep ref of latest state to prevent stale closures in shortcut handlers
   const titleRef = useRef(title);
   const contentRef = useRef(content);
-  titleRef.current = title;
-  contentRef.current = content;
+  useEffect(() => {
+    titleRef.current = title;
+    contentRef.current = content;
+  }, [title, content]);
 
   const currentUser = useMemo(() => {
     return {
@@ -561,8 +566,12 @@ const EditorPage = () => {
     if (pageSettings.isPageless) {
       handleUpdatePageSettings({ isPageless: false });
     }
+    // Show header/footer bands when user explicitly opens editing via Format menu
+    if (!pageSettings.showHeaderFooter) {
+      handleUpdatePageSettings({ showHeaderFooter: true });
+    }
     setIsEditingHeaderFooter(true);
-  }, [pageSettings.isPageless, handleUpdatePageSettings]);
+  }, [pageSettings.isPageless, pageSettings.showHeaderFooter, handleUpdatePageSettings]);
 
   const handleInsertColumnBreak = useCallback(() => {
     editor?.chain().focus().insertColumnBreak().run();
@@ -682,9 +691,9 @@ const EditorPage = () => {
 
   const handleToggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => {});
+      document.documentElement.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => { });
     } else {
-      document.exitFullscreen().then(() => setIsFullscreen(false)).catch(() => {});
+      document.exitFullscreen().then(() => setIsFullscreen(false)).catch(() => { });
     }
   };
 
@@ -699,9 +708,6 @@ const EditorPage = () => {
         pageNumberPosition: pageSettings.pageNumberPosition
       });
 
-      const safeTitle = (title || 'Untitled document').trim().replace(/[/\\?%*:|"<>]/g, '_');
-      const filename = `${safeTitle}.${format}`;
-
       const mimeTypeMap = {
         pdf: 'application/pdf',
         docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -710,10 +716,27 @@ const EditorPage = () => {
       };
       const expectedType = mimeTypeMap[format] || 'application/octet-stream';
 
-      // Axios returns a Blob when responseType is 'blob'
-      const blob = response.data instanceof Blob
+      let blob = response.data instanceof Blob
         ? response.data
         : new Blob([response.data], { type: expectedType });
+
+      // If server returned a JSON error blob
+      if (blob.type === 'application/json' || blob.type.includes('json')) {
+        const errorText = await blob.text();
+        try {
+          const parsed = JSON.parse(errorText);
+          alert(parsed.message || `Export to ${format.toUpperCase()} failed.`);
+        } catch {
+          alert(`Export to ${format.toUpperCase()} failed.`);
+        }
+        return;
+      }
+
+      // Re-wrap blob with exact expected MIME type if needed
+      blob = new Blob([blob], { type: expectedType });
+
+      const safeTitle = (title || 'Untitled document').trim().replace(/[/\\?%*:|"<>]/g, '_');
+      const filename = `${safeTitle}.${format}`;
 
       const downloadUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -727,7 +750,15 @@ const EditorPage = () => {
       }, 1000);
     } catch (err) {
       console.error(`Export failed for format ${format}:`, err);
-      alert(`Export to ${format.toUpperCase()} failed. Please try again.`);
+      let errMsg = `Export to ${format.toUpperCase()} failed. Please try again.`;
+      if (err.response?.data instanceof Blob && err.response.data.type.includes('json')) {
+        try {
+          const text = await err.response.data.text();
+          const parsed = JSON.parse(text);
+          if (parsed.message) errMsg = parsed.message;
+        } catch (_) { }
+      }
+      alert(errMsg);
     } finally {
       setExportLoadingFormat(null);
     }
@@ -805,6 +836,7 @@ const EditorPage = () => {
           onToggleReadingMode={() => setIsReadingMode((prev) => !prev)}
           onOpenActivityLog={() => setIsActivityLogOpen(true)}
           onOpenGrammarCheck={() => setIsGrammarCheckOpen((prev) => !prev)}
+          onOpenAiAssistant={() => setIsAiAssistantOpen((prev) => !prev)}
           // Menu bar props
           onMakeCopy={handleMakeCopy}
           onDelete={handleDelete}
@@ -885,8 +917,14 @@ const EditorPage = () => {
           onStartComment={handleStartComment}
           isReadingMode={isReadingMode}
           onExitReadingMode={() => setIsReadingMode(false)}
-          // Page layout features
-          pageSettings={pageSettings}
+          // Page layout & ribbon action handlers
+          pageSettings={{
+            ...pageSettings,
+            onOpenGrammarCheck: () => setIsGrammarCheckOpen(true),
+            onOpenWordCount: () => setIsWordCountOpen(true),
+            onOpenTableModal: () => setIsTableModalOpen(true),
+            onOpenImageModal: () => setIsImageModalOpen(true)
+          }}
           onUpdatePageSettings={handleUpdatePageSettings}
           isEditingHeaderFooter={isEditingHeaderFooter}
           onCloseHeaderFooter={() => setIsEditingHeaderFooter(false)}
@@ -967,6 +1005,13 @@ const EditorPage = () => {
         editor={editor}
         isOpen={isGrammarCheckOpen && !isFocusMode}
         onClose={() => setIsGrammarCheckOpen(false)}
+      />
+
+      {/* Gemini Smart AI Writing Assistant */}
+      <AiAssistantWidget
+        editor={editor}
+        isOpen={isAiAssistantOpen && !isFocusMode}
+        onClose={() => setIsAiAssistantOpen(false)}
       />
 
       {/* Google Docs Share Modal */}
